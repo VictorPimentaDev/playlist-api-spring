@@ -12,14 +12,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OperationsIT extends IntegrationTest {
 
     @ParameterizedTest
-    @ValueSource(strings = {"/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"})
-    void healthIsPublicAndRevealsOnlyTheStatus(String path) {
+    @ValueSource(strings = {"/actuator/health/liveness", "/actuator/health/readiness"})
+    void probesArePublicAndRevealOnlyTheStatus(String path) {
         ResponseEntity<JsonNode> response = get(path, null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().fieldNames()).toIterable().containsExactly("status");
         assertThat(response.getBody().get("status").asText()).isEqualTo("UP");
-        assertThat(response.getBody().has("components")).isFalse();
-        assertThat(response.getBody().has("details")).isFalse();
+    }
+
+    @Test
+    void overallHealthIsPublicAndRevealsNoComponents() {
+        ResponseEntity<JsonNode> response = get("/actuator/health", null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().fieldNames()).toIterable().containsExactlyInAnyOrder("status", "groups");
+        assertThat(response.getBody().get("status").asText()).isEqualTo("UP");
     }
 
     @Test
