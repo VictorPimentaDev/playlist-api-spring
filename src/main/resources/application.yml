@@ -1,6 +1,10 @@
 spring:
   application:
     name: playlist-api
+  datasource:
+    hikari:
+      # Fail fast during a database outage, so probes and clients are not left hanging for the default 30s.
+      connection-timeout: 5000
   jpa:
     open-in-view: false
     hibernate:
