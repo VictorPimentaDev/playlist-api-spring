@@ -17,6 +17,10 @@ spring:
   web:
     locale: en
     locale-resolver: fixed
+  jackson:
+    deserialization:
+      # By default 1.5 would be accepted for an integer field and silently stored as 1.
+      accept-float-as-int: false
 
 management:
   endpoints:

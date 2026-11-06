@@ -1,6 +1,7 @@
 package io.github.victorpimentadev.playlists;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.math.BigInteger;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -132,6 +133,10 @@ class TrackIT extends IntegrationTest {
                 HttpStatus.BAD_REQUEST, "validation_failed");
         assertProblem(post(TRACKS, token, with(fullTrack(), "durationSeconds", "long")),
                 HttpStatus.BAD_REQUEST, "bad_request");
+        assertProblem(post(TRACKS, token, with(fullTrack(), "durationSeconds", 1.5)),
+                HttpStatus.BAD_REQUEST, "bad_request");
+        assertProblem(post(TRACKS, token, with(fullTrack(), "durationSeconds", new BigInteger("99999999999999999999"))),
+                HttpStatus.BAD_REQUEST, "bad_request");
     }
 
     @ParameterizedTest
@@ -229,6 +234,8 @@ class TrackIT extends IntegrationTest {
         }
 
         assertThat(seen).containsExactlyInAnyOrderElementsOf(ids);
+        // Physical row order can hide a missing tie-break, so check the order itself. Random ids sort by chance 1 in 9!.
+        assertThat(seen).isSorted();
     }
 
     @ParameterizedTest
@@ -281,6 +288,7 @@ class TrackIT extends IntegrationTest {
 
         assertProblem(put(path, token, with(with(fullTrack(), "title", " "), "version", 0)),
                 HttpStatus.BAD_REQUEST, "validation_failed");
+        assertProblem(put(path, token, with(fullTrack(), "version", 0.5)), HttpStatus.BAD_REQUEST, "bad_request");
     }
 
     @Test
