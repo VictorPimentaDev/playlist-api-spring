@@ -11,8 +11,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -91,6 +94,20 @@ class AuthIT extends IntegrationTest {
             }
             assertThat(created).isEqualTo(1);
         }
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void aDuplicateRegistrationIsNotLoggedAsAnErrorAndKeepsPersonalDataOutOfTheLogs(CapturedOutput logs) {
+        String email = uniqueEmail();
+        post("/api/v1/auth/register", null, credentials(email, PASSWORD));
+
+        assertProblem(post("/api/v1/auth/register", null, credentials(email, PASSWORD)),
+                HttpStatus.CONFLICT, "email_taken");
+        assertProblem(post("/api/v1/auth/login", null, credentials(email, "wrong-password-here")),
+                HttpStatus.UNAUTHORIZED, "invalid_credentials");
+
+        assertThat(logs.getOut() + logs.getErr()).doesNotContain(email, PASSWORD, "wrong-password-here", "users_email_key");
     }
 
     @Test

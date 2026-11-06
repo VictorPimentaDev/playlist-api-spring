@@ -5,6 +5,9 @@ spring:
     hikari:
       # Fail fast during a database outage, so probes and clients are not left hanging for the default 30s.
       connection-timeout: 5000
+      data-source-properties:
+        # Keeps values such as a duplicate email out of driver error messages, and so out of the logs.
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:
@@ -36,6 +39,11 @@ management:
       group:
         readiness:
           include: readinessState,db
+
+logging:
+  level:
+    # Expected constraint violations are answered as 409s. Unexpected SQL errors are still logged with a stack trace.
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "off"
 
 springdoc:
   # Errors are documented once by OpenApiConfig, not inferred from the exception handler.
