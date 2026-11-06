@@ -40,14 +40,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** Racing writers: the version check passed for both, but only one commit can win. */
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ResponseEntity<Object> staleVersion(OptimisticLockingFailureException failure, WebRequest request) {
-        return conflict(failure, "stale_version", "The resource has changed; read it again and retry", request);
+        return handleExceptionInternal(failure, ApiException.staleVersion().getBody(), new HttpHeaders(),
+                HttpStatus.CONFLICT, request);
     }
 
     /** The service-level checks passed but a database constraint rejected the write under a race. */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<Object> constraintViolated(DataIntegrityViolationException failure, WebRequest request) {
-        return conflict(failure, "conflict", "The request conflicts with current data; read it again and retry",
-                request);
+        ProblemDetail problem = ApiException.problem(
+                HttpStatus.CONFLICT, "conflict", "The request conflicts with current data; read it again and retry");
+        return handleExceptionInternal(failure, problem, new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
     @ExceptionHandler(Exception.class)
@@ -74,10 +76,5 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .headers(response.getHeaders())
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(response.getBody());
-    }
-
-    private ResponseEntity<Object> conflict(Exception failure, String code, String detail, WebRequest request) {
-        ProblemDetail problem = ApiException.problem(HttpStatus.CONFLICT, code, detail);
-        return handleExceptionInternal(failure, problem, new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 }

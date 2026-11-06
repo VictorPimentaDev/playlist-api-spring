@@ -13,7 +13,9 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -41,6 +43,9 @@ abstract class IntegrationTest {
 
     @Autowired
     TestRestTemplate http;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     private static String randomSecret() {
         byte[] bytes = new byte[48];
@@ -84,6 +89,23 @@ abstract class IntegrationTest {
         ResponseEntity<JsonNode> login = post("/api/v1/auth/login", null, credentials);
         assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
         return login.getBody().get("accessToken").asText();
+    }
+
+    JsonNode newTrack(String token, String title) {
+        ResponseEntity<JsonNode> created =
+                post("/api/v1/tracks", token, Map.of("title", title, "artist", "Some Artist"));
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return created.getBody();
+    }
+
+    /** Sends raw JSON, for payloads a client library would refuse to serialize. */
+    ResponseEntity<JsonNode> postJson(String path, String token, String json) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (token != null) {
+            headers.setBearerAuth(token);
+        }
+        return http.exchange(path, HttpMethod.POST, new HttpEntity<>(json, headers), JsonNode.class);
     }
 
     static void assertProblem(ResponseEntity<JsonNode> response, HttpStatus status, String code) {

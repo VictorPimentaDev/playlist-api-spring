@@ -30,6 +30,15 @@ public class ApiException extends ErrorResponseException {
         return new ApiException(HttpStatus.NOT_FOUND, "not_found", resource + " not found");
     }
 
+    public static ApiException badRequest(String detail) {
+        return new ApiException(HttpStatus.BAD_REQUEST, "bad_request", detail);
+    }
+
+    public static ApiException staleVersion() {
+        return new ApiException(HttpStatus.CONFLICT, "stale_version",
+                "The resource has changed; read it again and retry");
+    }
+
     public static ProblemDetail problem(HttpStatus status, String code, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setProperty("code", code);
