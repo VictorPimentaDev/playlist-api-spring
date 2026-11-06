@@ -6,7 +6,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import javax.crypto.spec.SecretKeySpec;
@@ -123,18 +122,26 @@ class SecurityIT extends IntegrationTest {
         assertProblem(response, HttpStatus.BAD_REQUEST, "bad_request");
     }
 
-    @Test
-    void errorsAreProblemJsonWhateverAcceptSays() {
+    @ParameterizedTest
+    @ValueSource(strings = {"application/json", "text/html", "application/xml"})
+    void errorsAreProblemJsonWhateverAcceptSays(String accept) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        headers.setAccept(MediaType.parseMediaTypes(accept));
         headers.setBearerAuth(forged(JWT_SECRET, MacAlgorithm.HS256, NO_CHANGE));
 
         assertProblem(http.exchange("/api/v1/nope", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class),
                 HttpStatus.NOT_FOUND, "not_found");
+        assertProblem(http.exchange("/api/v1/tracks/not-a-uuid", HttpMethod.GET, new HttpEntity<>(headers),
+                JsonNode.class), HttpStatus.BAD_REQUEST, "bad_request");
+        assertProblem(http.exchange("/test/fault", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class),
+                HttpStatus.INTERNAL_SERVER_ERROR, "internal_server_error");
 
         headers.setBearerAuth("not-a-jwt");
         assertProblem(http.exchange("/api/v1/nope", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class),
                 HttpStatus.UNAUTHORIZED, "unauthorized");
+
+        assertProblem(http.exchange(URI.create(http.getRootUri() + "/api/v1/tracks;jsessionid=1"), HttpMethod.GET,
+                new HttpEntity<>(headers), JsonNode.class), HttpStatus.BAD_REQUEST, "bad_request");
     }
 
     @Test

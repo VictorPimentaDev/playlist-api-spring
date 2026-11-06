@@ -10,7 +10,6 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -71,10 +70,6 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 && (problem.getProperties() == null || !problem.getProperties().containsKey("code"))) {
             problem.setProperty("code", HttpStatus.valueOf(status.value()).name().toLowerCase(Locale.ROOT));
         }
-        // Without this, "Accept: application/json" would negotiate the problem type away.
-        return ResponseEntity.status(status)
-                .headers(response.getHeaders())
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(response.getBody());
+        return response;
     }
 }
