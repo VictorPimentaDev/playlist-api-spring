@@ -1,6 +1,7 @@
 package io.github.victorpimentadev.playlists.error;
 
 import java.io.Serial;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
@@ -13,6 +14,16 @@ public class ApiException extends ErrorResponseException {
 
     public ApiException(HttpStatus status, String code, String detail) {
         super(status, problem(status, code, detail), null);
+    }
+
+    /** A 401 must tell the client how to authenticate (RFC 9110). */
+    @Override
+    public HttpHeaders getHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        if (getStatusCode() == HttpStatus.UNAUTHORIZED) {
+            headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        }
+        return headers;
     }
 
     public static ApiException notFound(String resource) {

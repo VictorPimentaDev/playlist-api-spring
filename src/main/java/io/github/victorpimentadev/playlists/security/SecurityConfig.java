@@ -26,8 +26,6 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 @Configuration
 class SecurityConfig {
 
-    static final String ISSUER = "playlist-api";
-
     private static final RequestMatcher PUBLIC = publicPaths();
 
     @Bean
@@ -53,7 +51,7 @@ class SecurityConfig {
     @Bean
     JwtDecoder jwtDecoder(JwtProperties properties) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(properties.key()).build(); // accepts only HS256
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(ISSUER));
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(JwtProperties.ISSUER));
         return decoder;
     }
 

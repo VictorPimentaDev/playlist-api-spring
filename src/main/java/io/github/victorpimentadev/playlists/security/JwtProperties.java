@@ -11,6 +11,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("app.jwt")
 public record JwtProperties(String secret, @DefaultValue("PT1H") Duration ttl) {
 
+    public static final String ISSUER = "playlist-api";
+
     private static final int MIN_SECRET_BYTES = 32;
 
     public JwtProperties {
