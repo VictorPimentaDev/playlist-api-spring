@@ -28,3 +28,7 @@ management:
       group:
         readiness:
           include: readinessState,db
+
+springdoc:
+  # Errors are documented once by OpenApiConfig, not inferred from the exception handler.
+  override-with-generic-response: false
