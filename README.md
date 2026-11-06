@@ -69,6 +69,10 @@ The last command answers:
 }
 ```
 
+Prefer one command? [`scripts/demo/run.sh`](scripts/demo/run.sh) generates throwaway secrets, starts
+the stack, runs a guided tour and the acceptance suite, and cleans up. See the
+[demo guide](docs/guides/demo.md).
+
 ## API
 
 All paths start with `/api/v1`. Everything except register and login needs `Authorization: Bearer <token>`.
@@ -213,6 +217,9 @@ Before going live:
 - Behind a trusted proxy, set `SERVER_FORWARD_HEADERS_STRATEGY=framework` so the OpenAPI document shows your public URL.
 
 Flyway migrates the schema at startup, and Hibernate only validates it.
+
+For the details, see the [deploy checklist](docs/guides/deploy-checklist.md), the
+[runbook](docs/guides/runbook.md) and the [threat model](docs/guides/threat-model.md).
 
 ### Known limits
 
