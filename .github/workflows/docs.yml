@@ -45,10 +45,11 @@ jobs:
       - name: Test the suite against the contract stub, not the application
         run: python3 scripts/demo/test_suite_selftest.py
 
-  acceptance:
-    needs: [secret-scan, suite-self-test]
+  find-stack:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 2
+    outputs:
+      present: ${{ steps.stack.outputs.present }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,6 +63,16 @@ jobs:
             echo "::notice::compose.yaml is not on this ref, so the application was NOT tested"
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
+
+  # Skipped, rather than green, when there is no application to test.
+  acceptance:
+    needs: [secret-scan, suite-self-test, find-stack]
+    if: needs.find-stack.outputs.present == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Run the demo and acceptance suite against the real application
-        if: steps.stack.outputs.present == 'true'
         run: scripts/demo/run.sh all
