@@ -198,11 +198,15 @@ class ApiCase(unittest.TestCase):
 
 class Operations(ApiCase):
     def test_health_is_public_and_reveals_only_status(self):
-        for path in ("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"):
+        for path, body in (
+            ("/actuator/health", {"status": "UP", "groups": ["liveness", "readiness"]}),
+            ("/actuator/health/liveness", {"status": "UP"}),
+            ("/actuator/health/readiness", {"status": "UP"}),
+        ):
             with self.subTest(path=path):
                 reply = http("GET", path)
                 self.assertStatus(reply, 200)
-                self.assertEqual(reply.json, {"status": "UP"})
+                self.assertEqual(reply.json, body)
 
     def test_health_components_are_not_readable(self):
         for path in ("/actuator/health/db", "/actuator/health/diskSpace"):
@@ -553,11 +557,20 @@ class Tracks(ApiCase):
         new_track(self.token, title="x", artist="x", album="", genre="", durationSeconds=1)
 
     def test_wrongly_typed_numbers_are_a_400(self):
-        for value in ("abc", 99999999999999999999, 1.5):
+        for value in ("abc", 99999999999999999999):
             with self.subTest(value=value):
                 reply = http("POST", TRACKS, {"title": "t", "artist": "a", "durationSeconds": value}, self.token)
                 self.assertStatus(reply, 400)
                 self.assertIn(reply.json["code"], ("validation_failed", "bad_request"))
+
+    def test_fractional_numbers_are_refused_not_truncated(self):
+        fractional_duration = {"title": "t", "artist": "a", "durationSeconds": 1.5}
+        self.assertProblem(http("POST", TRACKS, fractional_duration, self.token), 400, "bad_request")
+        track_path = f"{TRACKS}/{new_track(self.token)['id']}"
+        fractional_version = {"title": "t", "artist": "a", "version": 0.5}
+        self.assertProblem(http("PUT", track_path, fractional_version, self.token), 400, "bad_request")
+        playlist_path = f"{PLAYLISTS}/{new_playlist(self.token)['id']}"
+        self.assertProblem(http("PUT", playlist_path, {"name": "n", "version": 0.5}, self.token), 400, "bad_request")
 
     def test_client_cannot_set_server_fields(self):
         chosen = str(uuid.uuid4())

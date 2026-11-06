@@ -39,6 +39,7 @@ MUTANTS = {
     "foreign_write_allowed": "test_foreign_track_cannot_be_changed_or_deleted",
     "hash_in_conflict": "test_email_is_lower_cased_and_unique_ignoring_case",
     "hash_leaked": "test_register_returns_only_public_fields",
+    "fractional_numbers_truncated": "test_fractional_numbers_are_refused_not_truncated",
     "health_component_public": "test_health_components_are_not_readable",
     "health_details": "test_health_is_public_and_reveals_only_status",
     "hs512_accepted": "test_correctly_signed_tokens_are_validated",

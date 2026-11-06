@@ -149,7 +149,7 @@ def track_fields(body, with_version):
     check_text(errors, body, "album", 150)
     check_text(errors, body, "genre", 50)
     duration = body.get("durationSeconds")
-    if isinstance(duration, str) or isinstance(duration, float):
+    if isinstance(duration, str):
         raise Problem(400, "bad_request", "Malformed request body")
     if duration is not None and not 1 <= duration <= 86400:
         errors.append(("durationSeconds", "out of range"))
@@ -389,6 +389,12 @@ def remove_member(req, playlist_id, track_id):
     return 204, None, {}
 
 
+def health_root(req):
+    status, body, headers = health(req)
+    body["groups"] = ["liveness", "readiness"]
+    return status, body, headers
+
+
 def health(_req):
     body = {"status": "UP"}
     if MUTANT == "health_details":
@@ -423,7 +429,7 @@ ROUTES = [
     ("POST", "/api/v1/auth/register", register, True),
     ("POST", "/api/v1/auth/login", login, True),
     ("GET", "/api/v1/auth/me", me, False),
-    ("GET", "/actuator/health", health, True),
+    ("GET", "/actuator/health", health_root, True),
     ("GET", "/actuator/health/liveness", health, True),
     ("GET", "/actuator/health/readiness", health, True),
     ("GET", "/v3/api-docs", api_docs, True),
@@ -477,6 +483,10 @@ class Handler(BaseHTTPRequestHandler):
             if MUTANT == "nul_causes_500":
                 raise Problem(500, "internal_server_error", "Unexpected error")
             raise Problem(400, "bad_request", "Malformed request body")
+        if any(isinstance(value, float) for value in body.values()):
+            if MUTANT != "fractional_numbers_truncated":
+                raise Problem(400, "bad_request", "Malformed request body")
+            body = {key: int(value) if isinstance(value, float) else value for key, value in body.items()}
         return body
 
     def authenticate(self, query):
