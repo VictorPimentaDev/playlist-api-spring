@@ -130,12 +130,10 @@ def undecodable(value):
 
 def check_text(errors, body, field, limit, required=False):
     value = body.get(field)
-    if MUTANT == "nul_causes_500" and undecodable(value):
-        raise Problem(500, "internal_server_error", "Unexpected error")
     if value is None:
         if required:
             errors.append((field, "must not be blank"))
-    elif not isinstance(value, str) or undecodable(value) or len(value) > limit or (required and not value.strip()):
+    elif not isinstance(value, str) or len(value) > limit or (required and not value.strip()):
         errors.append((field, "invalid"))
 
 
@@ -209,6 +207,8 @@ def paged(items, query, allowed_sorts, default_key="createdAt"):
     size = size if MUTANT == "page_size_uncapped" else min(size, 100)
     page = max(number("page", 0), 0)
     start = page * size
+    if start > 2**31 - 1 and MUTANT != "page_offset_unbounded":
+        raise Problem(400, "bad_request", "Page is out of range")
     return {
         "content": items[start:start + size],
         "page": {"size": size, "number": page, "totalElements": len(items),
@@ -220,9 +220,9 @@ def register(req):
     body = req.json()
     errors = []
     email, password = body.get("email"), body.get("password")
-    if not isinstance(email, str) or undecodable(email) or not EMAIL_RE.match(email):
+    if not isinstance(email, str) or not EMAIL_RE.match(email):
         errors.append(("email", "invalid"))
-    if not isinstance(password, str) or undecodable(password) or len(password) < 12:
+    if not isinstance(password, str) or len(password) < 12:
         errors.append(("password", f"invalid: {password}" if MUTANT == "password_echoed" else "invalid"))
     else:
         over = len(password) > 72 if MUTANT == "password_limit_in_chars" else len(password.encode()) > 72
@@ -251,9 +251,7 @@ def register(req):
 def login(req):
     body = req.json()
     email, password = body.get("email"), body.get("password")
-    if not isinstance(email, str) or not isinstance(password, str) or undecodable(email) or undecodable(password):
-        raise Problem(400, "validation_failed", "Request validation failed", [{"field": "email", "message": "invalid"}])
-    if not email or not password:
+    if not isinstance(email, str) or not isinstance(password, str) or not email or not password:
         raise Problem(400, "validation_failed", "Request validation failed", [{"field": "email", "message": "blank"}])
     lookup = email if MUTANT == "login_case_sensitive" else email.lower()
     user = next((item for item in USERS.values() if item["email"] == lookup), None)
@@ -475,6 +473,10 @@ class Handler(BaseHTTPRequestHandler):
             raise problem
         if not isinstance(body, dict):
             raise Problem(400, "bad_request", "Malformed request body")
+        if any(undecodable(value) for value in body.values()):
+            if MUTANT == "nul_causes_500":
+                raise Problem(500, "internal_server_error", "Unexpected error")
+            raise Problem(400, "bad_request", "Malformed request body")
         return body
 
     def authenticate(self, query):
@@ -498,7 +500,10 @@ class Handler(BaseHTTPRequestHandler):
             known_path = any(pattern.match(url.path) for _m, pattern, _h, _p in COMPILED)
             if matches and matches[0][1]:
                 handler, _public, args = matches[0]
-                self.user = self.authenticate(self.query)
+                if MUTANT == "public_paths_check_token" and self.headers.get("Authorization"):
+                    if self.authenticate(self.query) is None:
+                        raise Problem(401, "unauthorized", "Authentication required")
+                self.user = None
                 self.respond(url.path, *handler(self, *args))
                 return
             self.user = self.authenticate(self.query)

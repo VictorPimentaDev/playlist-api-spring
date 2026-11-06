@@ -300,8 +300,7 @@ class Registration(ApiCase):
         self.assertEqual(sum(reply.status == 201 for reply in replies), 1, [str(reply) for reply in replies])
         for reply in replies:
             if reply.status != 201:
-                self.assertStatus(reply, 409)
-                self.assertIn(reply.json["code"], ("email_taken", "conflict"))
+                self.assertProblem(reply, 409, "email_taken")
 
 
 class Login(ApiCase):
@@ -334,12 +333,21 @@ class Login(ApiCase):
         self.assertStatus(http("POST", REGISTER, {"email": email, "password": password}), 201)
         self.assertProblem(http("POST", LOGIN, {"email": email, "password": password + "x"}), 401, "invalid_credentials")
 
-    def test_blank_login_fields_are_clean_problems(self):
+    def test_blank_login_fields_fail_validation(self):
         for body in ({}, {"email": "", "password": ""}, {"email": alice().email}):
             with self.subTest(keys=sorted(body)):
-                reply = http("POST", LOGIN, body)
-                self.assertIn(reply.status, (400, 401), str(reply))
-                self.assertEqual(reply.header("Content-Type").split(";")[0], "application/problem+json")
+                self.assertProblem(http("POST", LOGIN, body), 400, "validation_failed")
+
+    def test_public_paths_ignore_the_authorization_header(self):
+        # A client holding an expired token must still be able to log back in.
+        hour_ago = int(time.time()) - 3600
+        expired = sign(claims_for(alice(), iat=hour_ago - 60, exp=hour_ago), JWT_SECRET.encode() or secrets.token_bytes(48))
+        for label, token in (("expired", expired), ("garbage", "not-a-token")):
+            with self.subTest(label):
+                login = {"email": alice().email, "password": alice().password}
+                self.assertStatus(http("POST", LOGIN, login, token), 200)
+                self.assertStatus(http("GET", "/actuator/health", token=token), 200)
+                self.assertStatus(http("GET", "/v3/api-docs", token=token), 200)
 
     def test_me_returns_the_caller(self):
         reply = http("GET", ME, token=alice().token)
@@ -568,14 +576,19 @@ class Tracks(ApiCase):
         track = new_track(self.token, title=title)
         self.assertEqual(http("GET", f"{TRACKS}/{track['id']}", token=self.token).json["title"], title)
 
-    def test_undecodable_text_never_causes_a_server_error(self):
+    def test_undecodable_text_is_a_bad_request(self):
         for label, text in (("NUL", "a\x00b"), ("lone surrogate", "a\ud83db")):
             with self.subTest(label):
-                self.assertNoServerError(http("POST", TRACKS, {"title": text, "artist": "a"}, self.token))
-                self.assertNoServerError(http("POST", PLAYLISTS, {"name": text}, self.token))
-                login = {"email": f"{text}@example.com", "password": "x" * 12}
-                self.assertNoServerError(http("POST", LOGIN, login))
-                self.assertNoServerError(http("POST", REGISTER, login))
+                credentials = {"email": f"{text}@example.com", "password": "x" * 12}
+                bad_password = {"email": alice().email, "password": f"{text}xxxxxxxxxxxx"}
+                for path, body, token in (
+                    (TRACKS, {"title": text, "artist": "a"}, self.token),
+                    (PLAYLISTS, {"name": text}, self.token),
+                    (LOGIN, credentials, None),
+                    (LOGIN, bad_password, None),
+                    (REGISTER, credentials, None),
+                ):
+                    self.assertProblem(http("POST", path, body, token), 400, "bad_request")
 
 
 class Playlists(ApiCase):
@@ -720,9 +733,23 @@ class Pagination(ApiCase):
                 reply = http("GET", f"{TRACKS}?sort={key},asc", token=self.token)
                 self.assertProblem(reply, 400, "bad_request")
 
-    def test_strange_paging_values_never_cause_a_server_error(self):
-        for query in ("page=-1", "size=0", "size=-5", "size=abc", "page=abc", "page=99999999999",
-                      "page=2147483647&size=100"):
+    def test_out_of_range_paging_falls_back_to_defaults(self):
+        for query, number, size in (("page=-1", 0, 20), ("size=0", 0, 20), ("size=abc", 0, 20)):
+            with self.subTest(query=query):
+                reply = http("GET", f"{TRACKS}?{query}", token=self.token)
+                self.assertStatus(reply, 200)
+                self.assertEqual((reply.json["page"]["number"], reply.json["page"]["size"]), (number, size))
+
+    def test_page_offset_beyond_a_signed_int_is_refused(self):
+        for query in ("page=107374183&size=20", "page=2147483647&size=100"):
+            with self.subTest(query=query):
+                self.assertProblem(http("GET", f"{TRACKS}?{query}", token=self.token), 400, "bad_request")
+        last_valid = http("GET", f"{TRACKS}?page=107374182&size=20", token=self.token)
+        self.assertStatus(last_valid, 200)
+        self.assertEqual(last_valid.json["content"], [])
+
+    def test_other_strange_paging_values_never_cause_a_server_error(self):
+        for query in ("size=-5", "page=abc", "page=99999999999"):
             with self.subTest(query=query):
                 self.assertNoServerError(http("GET", f"{TRACKS}?{query}", token=self.token))
 
