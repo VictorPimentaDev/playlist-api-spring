@@ -21,9 +21,9 @@ docker compose logs --tail 200 app
 | Symptom | Likely cause | Check | Fix |
 |---|---|---|---|
 | Compose refuses to start, naming a variable | `POSTGRES_PASSWORD` or `APP_JWT_SECRET` unset | `.env` exists and defines both | Fill in `.env` as in the [deploy checklist](deploy-checklist.md) |
-| App exits at startup with a signing secret error | `APP_JWT_SECRET` under 32 bytes | `docker compose logs app` | Generate a new one |
-| App exits at startup with a Flyway or schema validation error | Database and image disagree | `docker compose logs app`, then [inspect migrations](#inspect-migrations) | Deploy the matching image, or restore the backup |
-| Readiness 503, liveness 200 | Database unreachable | `docker compose ps db`, `docker compose logs db` | Restore the database. Do not restart the app, it recovers by itself |
+| `docker compose ps` shows the app `Restarting`, logs say `APP_JWT_SECRET must be set and at least 32 bytes long` | Secret missing or too short. The restart policy keeps retrying | `docker compose logs app` | Generate a new one |
+| App keeps restarting with a Flyway or schema validation error | Database and image disagree | `docker compose logs app`, then [inspect migrations](#inspect-migrations) | Deploy the matching image, or restore the backup |
+| Readiness 503, liveness 200, API calls answer 500 `internal_server_error` after about 5 seconds | Database unreachable | `docker compose ps db`, `docker compose logs db` | Restore the database. Do not restart the app, readiness recovers by itself |
 | Liveness fails or does not respond | JVM stuck or out of memory | `docker compose logs app`, `docker stats --no-stream` | Restart the app and keep the logs |
 | Every authenticated call is 401 right after a deploy | Signing secret changed | Secret manager history | Expected after a rotation: clients log in again. Otherwise restore the secret |
 | Tokens rejected early, or accepted late | Clock drift | `date -u` on the host | Fix time synchronization |
@@ -38,7 +38,7 @@ docker compose up --build --detach
 docker compose down
 ```
 
-`docker compose down` keeps the database volume. **`down --volumes` deletes all data.**
+`docker compose down` keeps the database volume. **`down --volumes` deletes all data.** Both containers restart automatically unless stopped, so use `docker compose stop` to hold one down.
 
 To upgrade, [back up](#back-up-and-restore), update the checkout, then run `docker compose up --build --detach app`. Flyway applies new migrations at startup, and readiness stays down until the application is able to serve.
 
@@ -54,12 +54,14 @@ The application accepts one secret at a time, so all tokens issued earlier stop 
 
 ## Rotate the database password
 
-1. Change the password in PostgreSQL. Run this with `psql` so that the value is not left in your shell history:
+1. Change the password in PostgreSQL. The value travels through the environment, so it stays out of the process list and the database logs:
    ```sh
-   docker compose exec db psql -U playlists -d playlists -c '\password playlists'
+   export NEW_POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+   printf "ALTER ROLE playlists PASSWORD :'pw';\n" | docker compose exec -T -e NEW_POSTGRES_PASSWORD db \
+     sh -c 'psql -q -U playlists -d playlists -v ON_ERROR_STOP=1 -v pw="$NEW_POSTGRES_PASSWORD"'
    ```
-2. Update `POSTGRES_PASSWORD` in `.env` and run `docker compose up --detach app`.
-3. Confirm readiness is `UP`.
+2. Set `POSTGRES_PASSWORD` in `.env` to the same value and run `docker compose up --detach app`. Compose recreates both containers, because the variable feeds both, so expect a brief interruption. The volume keeps the data, and the variable only sets the password when the volume is first created.
+3. Confirm readiness is `UP`, then run `unset NEW_POSTGRES_PASSWORD`.
 
 ## Back up and restore
 
@@ -67,7 +69,7 @@ The application accepts one secret at a time, so all tokens issued earlier stop 
 docker compose exec -T db pg_dump -U playlists --format=custom playlists > "playlists-$(date -u +%Y%m%dT%H%M%SZ).dump"
 ```
 
-Backups contain email addresses and password hashes. Store them encrypted, with restricted access.
+Backups contain email addresses and password hashes. Store them encrypted, with restricted access. `pg_dump` works while the application runs.
 
 Restoring overwrites current data:
 

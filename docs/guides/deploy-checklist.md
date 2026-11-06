@@ -49,6 +49,10 @@ The application is a single stateless container plus PostgreSQL 17. Work through
 
 Pointing liveness at the readiness path would restart healthy containers during a database outage.
 
+## Resources
+
+The JVM uses up to 75% of the container's memory limit (`-XX:MaxRAMPercentage=75`), so always set one. Compose sets 768 MiB for the application and 256 MiB for the database.
+
 ## 6. Pre-production acceptance
 
 Run the full suite against a staging instance, or locally with `scripts/demo/run.sh all`. It needs a staging signing secret for the forged-token checks:
