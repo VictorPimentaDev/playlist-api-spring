@@ -167,12 +167,28 @@ class DemoAgainstStub(unittest.TestCase):
 
 
 class Guides(unittest.TestCase):
-    def test_relative_links_resolve(self):
-        guides = sorted((ROOT / "docs" / "guides").glob("*.md"))
-        for guide in guides:
-            for target in re.findall(r"\]\((?!https?://|#|mailto:)([^)#\s]+)", guide.read_text()):
-                with self.subTest(guide=guide.name, target=target):
-                    self.assertTrue((guide.parent / target).exists(), f"{guide.name} links to missing {target}")
+    guides = sorted((ROOT / "docs" / "guides").glob("*.md"))
+
+    def test_there_are_guides(self):
+        self.assertTrue(self.guides)
+
+    def test_relative_links_and_anchors_resolve(self):
+        for guide in self.guides:
+            for target, anchor in re.findall(r"\]\((?!https?://|mailto:)([^)#\s]*)#?([^)\s]*)\)", guide.read_text()):
+                with self.subTest(guide=guide.name, target=target, anchor=anchor):
+                    linked = guide.parent / target if target else guide
+                    self.assertTrue(linked.exists(), f"{guide.name} links to missing {target}")
+                    if anchor:
+                        headings = re.findall(r"^#+ (.+)$", linked.read_text(), re.M)
+                        slugs = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
+                        self.assertIn(anchor, slugs)
+
+    def test_named_acceptance_tests_exist(self):
+        defined = set(re.findall(r"def (test_\w+)", SUITE.read_text()))
+        for guide in self.guides:
+            for name in re.findall(r"`(test_\w+)`", guide.read_text()):
+                with self.subTest(guide=guide.name, name=name):
+                    self.assertIn(name, defined)
 
 
 if __name__ == "__main__":
