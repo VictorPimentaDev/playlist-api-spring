@@ -47,7 +47,7 @@ The application is a single stateless container plus PostgreSQL 17. Work through
 | Liveness | `/actuator/health/liveness` | The process is working | Restart |
 | Readiness | `/actuator/health/readiness` | It can serve, database included. 503 when not | Stop routing traffic, do not restart |
 
-Pointing liveness at the readiness path would restart healthy containers during a database outage.
+Pointing liveness at the readiness path would restart healthy containers during a database outage. During an outage, readiness can take about 5 seconds to answer, which is the database connection timeout, so give the probe a longer timeout than that.
 
 ## Resources
 

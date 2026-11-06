@@ -36,7 +36,7 @@ Everything a client sends is untrusted, including the contents of a token until 
 | Linking another user's track into my playlist | Track ownership checked too | `test_foreign_track_cannot_join_my_playlist` |
 | Telling "exists but not mine" from "does not exist" | Identical response | `test_foreign_and_unknown_ids_are_indistinguishable` |
 | Discovering accounts through login | Same 401 for unknown email and wrong password | `test_unknown_email_and_wrong_password_are_indistinguishable` |
-| Discovering accounts through login timing | Unknown emails are hashed against a dummy value too | No automated test, because timing tests are flaky. One local measurement, median of 15 logins each: 72 ms for a known email, 73 ms for an unknown one |
+| Discovering accounts through login timing | Unknown emails are hashed against a dummy value too | No automated test, because timing tests are flaky. One local measurement, median of 15 logins each: 75 ms for both known and unknown emails |
 | bcrypt silently ignoring bytes past 72 | Length limit on register, guard on login | `test_invalid_registrations_are_rejected`, `test_password_beyond_the_limit_does_not_log_in` |
 | Password or hash in a response | Fixed response fields, rejected values not echoed | `test_register_returns_only_public_fields`, `test_invalid_registrations_are_rejected` |
 | Injection through sort, path or text | Sort allow-list, typed ids, bound parameters | `test_unknown_or_internal_sort_keys_are_refused`, `test_bad_uuid_in_the_path`, `test_hostile_strings_are_stored_as_plain_data` |
@@ -66,7 +66,7 @@ These are accepted for this version. Each has a stated consequence and a place t
 | No CORS configuration | Browser clients on other origins cannot call the API | Add it when a web client exists |
 | No request size limit in the application | Oversized bodies consume memory | Cap body size at the proxy |
 | No audit log | Limited forensics after an incident | Keep proxy logs, without tokens |
-| Email addresses in logs | A registration that loses a race on a duplicate email logs the address in both application and database logs | Treat logs as personal data: restrict access and set a retention period |
+| Email addresses in database logs | Every duplicate registration reaches the unique constraint, and PostgreSQL logs the address in the error detail. The application log omits it, and neither log contains password hashes | Treat database logs as personal data: restrict access and set a retention period |
 | API docs public by default | The API surface is easy to read | Disable in production if undesired |
 | No self-service account deletion | Personal data removal is a manual procedure | See the [runbook](runbook.md#delete-a-users-data) |
 

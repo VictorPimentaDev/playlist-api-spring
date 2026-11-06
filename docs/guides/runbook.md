@@ -23,7 +23,7 @@ docker compose logs --tail 200 app
 | Compose refuses to start, naming a variable | `POSTGRES_PASSWORD` or `APP_JWT_SECRET` unset | `.env` exists and defines both | Fill in `.env` as in the [deploy checklist](deploy-checklist.md) |
 | `docker compose ps` shows the app `Restarting`, logs say `APP_JWT_SECRET must be set and at least 32 bytes long` | Secret missing or too short. The restart policy keeps retrying | `docker compose logs app` | Generate a new one |
 | App keeps restarting with a Flyway or schema validation error | Database and image disagree | `docker compose logs app`, then [inspect migrations](#inspect-migrations) | Deploy the matching image, or restore the backup |
-| Readiness 503, liveness 200, API calls answer 500 `internal_server_error` after about 5 seconds | Database unreachable | `docker compose ps db`, `docker compose logs db` | Restore the database. Do not restart the app, readiness recovers by itself |
+| Readiness 503 `{"status":"DOWN"}`, liveness 200, API calls answer 500 `internal_server_error`. Readiness and API calls can each take about 5 seconds to answer | Database unreachable | `docker compose ps db`, `docker compose logs db` | Restore the database. Do not restart the app, readiness recovers by itself |
 | Liveness fails or does not respond | JVM stuck or out of memory | `docker compose logs app`, `docker stats --no-stream` | Restart the app and keep the logs |
 | Every authenticated call is 401 right after a deploy | Signing secret changed | Secret manager history | Expected after a rotation: clients log in again. Otherwise restore the secret |
 | Tokens rejected early, or accepted late | Clock drift | `date -u` on the host | Fix time synchronization |
