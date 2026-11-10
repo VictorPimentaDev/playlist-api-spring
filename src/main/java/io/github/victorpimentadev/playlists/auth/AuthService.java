@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -37,12 +36,11 @@ class AuthService {
     }
 
     UserResponse register(RegisterRequest request) {
-        User user = new User(request.email(), passwords.encode(request.password()));
-        try {
-            return UserResponse.from(users.saveAndFlush(user));
-        } catch (DataIntegrityViolationException alreadyRegistered) {
-            throw new ApiException(HttpStatus.CONFLICT, "email_taken", "This email is already registered");
-        }
+        // The app's clock, as for tracks and playlists, so timestamps never mix two clocks.
+        return users.insertIfAbsent(request.email(), passwords.encode(request.password()), Instant.now())
+                .map(UserResponse::from)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.CONFLICT, "email_taken", "This email is already registered"));
     }
 
     TokenResponse login(LoginRequest request) {

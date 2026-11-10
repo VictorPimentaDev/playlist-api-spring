@@ -98,7 +98,7 @@ class AuthIT extends IntegrationTest {
 
     @Test
     @ExtendWith(OutputCaptureExtension.class)
-    void aDuplicateRegistrationIsNotLoggedAsAnErrorAndKeepsPersonalDataOutOfTheLogs(CapturedOutput logs) {
+    void aDuplicateRegistrationKeepsPersonalDataOutOfTheAppAndDatabaseLogs(CapturedOutput logs) {
         String email = uniqueEmail();
         post("/api/v1/auth/register", null, credentials(email, PASSWORD));
 
@@ -108,6 +108,7 @@ class AuthIT extends IntegrationTest {
                 HttpStatus.UNAUTHORIZED, "invalid_credentials");
 
         assertThat(logs.getOut() + logs.getErr()).doesNotContain(email, PASSWORD, "wrong-password-here", "users_email_key");
+        assertThat(POSTGRES.getLogs()).as("database server log").doesNotContain(email);
     }
 
     @Test
